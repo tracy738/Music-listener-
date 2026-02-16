@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Music Listener • YouTube</title>
+  <style>
+    :root {
+      --primary: #ff0000;
+      --primary-dark: #cc0000;
+      --bg: #0f0f0f;
+      --card: #181818;
+      --text: #f1f1f1;
+      --text-light: #aaaaaa;
+      --border: #303030;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      touch-action: manipulation;
+    }
+
+    /* Intro screen */
+    #intro {
+      text-align: center;
+      max-width: 90%;
+      animation: fadeIn 1s ease-out;
+    }
+    #intro h1 {
+      font-size: 2.8rem;
+      margin-bottom: 0.8rem;
+      color: var(--primary);
+      text-shadow: 0 2px 10px rgba(255,0,0,0.4);
+    }
+    #intro p {
+      font-size: 1.1rem;
+      margin-bottom: 2rem;
+      color: var(--text-light);
+      line-height: 1.5;
+    }
+    #introBtn {
+      padding: 14px 40px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      border: none;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(255,0,0,0.5);
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    #introBtn:active { transform: scale(0.95); box-shadow: 0 5px 15px rgba(255,0,0,0.3); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Floating panel - smaller & sleek */
+    #musicPanel {
+      position: fixed;
+      min-width: 280px;
+      max-width: 90vw;
+      width: 320px;
+      background: var(--card);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      z-index: 1500;
+      transition: opacity 0.4s ease, transform 0.2s;
+      opacity: 0;
+      pointer-events: none;
+      resize: both;
+      min-height: 240px;
+    }
+    #musicPanel.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    .header {
+      padding: 10px 14px;
+      background: linear-gradient(to bottom, #212121, #181818);
+      cursor: move;
+      user-select: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      touch-action: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .header h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 1.6rem;
+      color: var(--text-light);
+      cursor: pointer;
+    }
+    .close-btn:active { color: #ff4d4d; transform: scale(1.2); }
+
+    .content {
+      padding: 14px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      background: #111;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: white;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(255,0,0,0.25);
+    }
+
+    .btn {
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      margin-bottom: 10px;
+      transition: all 0.2s;
+    }
+    #searchBtn {
+      background: var(--primary);
+      color: white;
+    }
+    #searchBtn:active { background: var(--primary-dark); transform: translateY(1px); }
+
+    #stopBtn {
+      background: #333;
+      color: white;
+    }
+    #stopBtn:active { background: #444; }
+
+    #player-container {
+      margin-top: 12px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      display: none;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+    }
+
+    #now-playing {
+      margin: 10px 0 6px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: white;
+      text-align: center;
+    }
+
+    #status {
+      text-align: center;
+      color: var(--text-light);
+      font-size: 0.9rem;
+      min-height: 1.2em;
+    }
+
+    /* Hide intro when panel visible */
+    body.panel-open #intro { display: none; }
+  </style>
+</head>
+<body>
+
+<div id="intro">
+  <h1>Music Listener</h1>
+  <p>Search any song by lyrics or title — plays the best YouTube match instantly.<br>Draggable floating panel, remembers your spot.</p>
+  <button id="introBtn">Open Music Listener</button>
+</div>
+
+<div id="musicPanel">
+  <div class="header" id="dragHandle">
+    <h2>Music Listener</h2>
+    <button class="close-btn" id="closeBtn">×</button>
+  </div>
+
+  <div class="content">
+    <input type="text" id="queryInput" placeholder="Lyrics or title... e.g. Touch me like you do" />
+    <button class="btn" id="searchBtn">Find & Play</button>
+    <button class="btn" id="stopBtn">Stop</button>
+
+    <div id="now-playing"></div>
+    <div id="player-container">
+      <iframe id="ytPlayer" frameborder="0" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+    </div>
+
+    <div id="status"></div>
+  </div>
+</div>
+
+<script>
+const API_KEY = 'AIzaSyALiUhK03nyGI23TQEMefhQumd-RoLZHRM';
+
+const LS_POS  = 'musicListenerPos';
+const LS_OPEN = 'musicListenerOpen';
+
+const panel     = document.getElementById('musicPanel');
+const dragHandle= document.getElementById('dragHandle');
+const introBtn  = document.getElementById('introBtn');
+const closeBtn  = document.getElementById('closeBtn');
+const input     = document.getElementById('queryInput');
+const searchBtn = document.getElementById('searchBtn');
+const stopBtn   = document.getElementById('stopBtn');
+const playerCont= document.getElementById('player-container');
+const ytPlayer  = document.getElementById('ytPlayer');
+const nowPlaying= document.getElementById('now-playing');
+const status    = document.getElementById('status');
+const body      = document.body;
+
+// Restore saved state
+let pos = JSON.parse(localStorage.getItem(LS_POS)) || {x: window.innerWidth / 2 - 160, y: window.innerHeight / 2 - 160};
+let isOpen = localStorage.getItem(LS_OPEN) === 'true';
+
+if (isOpen) {
+  panel.classList.add('visible');
+  body.classList.add('panel-open');
+}
+panel.style.left = Math.max(10, Math.min(window.innerWidth - panel.offsetWidth - 10, pos.x)) + 'px';
+panel.style.top  = Math.max(10, Math.min(window.innerHeight - panel.offsetHeight - 10, pos.y)) + 'px';
+
+// Open from intro
+introBtn.addEventListener('click', () => {
+  panel.classList.add('visible');
+  body.classList.add('panel-open');
+  localStorage.setItem(LS_OPEN, 'true');
+});
+
+// Close panel (goes back to intro if you want, but here just hides panel)
+closeBtn.addEventListener('click', () => {
+  panel.classList.remove('visible');
+  body.classList.remove('panel-open');
+  localStorage.setItem(LS_OPEN, 'false');
+});
+
+// Draggable touch/mouse
+let isDragging = false, startX, startY;
+
+function startDrag(e) {
+  if (e.target === closeBtn) return;
+  e.preventDefault();
+  isDragging = true;
+  const touch = e.touches ? e.touches[0] : e;
+  startX = touch.clientX - panel.offsetLeft;
+  startY = touch.clientY - panel.offsetTop;
+}
+
+function doDrag(e) {
+  if (!isDragging) return;
+  e.preventDefault();
+  const touch = e.touches ? e.touches[0] : e;
+  let newX = touch.clientX - startX;
+  let newY = touch.clientY - startY;
+  newX = Math.max(10, Math.min(window.innerWidth - panel.offsetWidth - 10, newX));
+  newY = Math.max(10, Math.min(window.innerHeight - panel.offsetHeight - 10, newY));
+  panel.style.left = newX + 'px';
+  panel.style.top  = newY + 'px';
+}
+
+function stopDrag() {
+  if (isDragging) {
+    isDragging = false;
+    localStorage.setItem(LS_POS, JSON.stringify({x: panel.offsetLeft, y: panel.offsetTop}));
+  }
+}
+
+dragHandle.addEventListener('mousedown', startDrag);
+dragHandle.addEventListener('touchstart', startDrag, {passive: false});
+document.addEventListener('mousemove', doDrag);
+document.addEventListener('touchmove', doDrag, {passive: false});
+document.addEventListener('mouseup', stopDrag);
+document.addEventListener('touchend', stopDrag);
+
+// Search logic
+searchBtn.addEventListener('click', searchAndPlay);
+input.addEventListener('keypress', e => { if (e.key === 'Enter') searchAndPlay(); });
+
+async function searchAndPlay() {
+  const query = input.value.trim();
+  if (!query) {
+    status.textContent = 'Type lyrics or title';
+    return;
+  }
+
+  status.textContent = 'Searching...';
+  playerCont.style.display = 'none';
+  nowPlaying.textContent = '';
+
+  try {
+    const searchQuery = `${query} lyrics OR official OR audio OR song`;
+
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.append('part', 'snippet');
+    url.searchParams.append('q', searchQuery);
+    url.searchParams.append('type', 'video');
+    url.searchParams.append('maxResults', '5');
+    url.searchParams.append('order', 'relevance');
+    url.searchParams.append('videoEmbeddable', 'true');
+    url.searchParams.append('key', API_KEY);
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API error');
+
+    const data = await res.json();
+
+    if (!data.items?.length) {
+      status.textContent = 'No matches found';
+      return;
+    }
+
+    const video = data.items[0];
+    const videoId = video.id.videoId;
+    nowPlaying.textContent = `\( {video.snippet.title} • \){video.snippet.channelTitle}`;
+    status.textContent = '';
+
+    ytPlayer.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+    playerCont.style.display = 'block';
+
+  } catch (err) {
+    status.textContent = 'Error – check connection or quota';
+    console.error(err);
+  }
+}
+
+// Try to unmute (mobile browsers are strict)
+ytPlayer.addEventListener('load', () => {
+  setTimeout(() => {
+    ytPlayer.contentWindow?.postMessage(JSON.stringify({
+      event: 'command',
+      func: 'unMute',
+      args: ''
+    }), '*');
+  }, 2000);
+});
+
+// Stop button
+stopBtn.addEventListener('click', () => {
+  ytPlayer.src = '';
+  playerCont.style.display = 'none';
+  nowPlaying.textContent = '';
+  status.textContent = 'Stopped';
+});
+</script>
+</body>
+</html>
